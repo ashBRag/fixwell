@@ -1,0 +1,74 @@
+// Fixwell data model.
+//
+// Invariants Prisma cannot express are added as raw SQL in the initial
+// migration (see prisma/migrations/*_init/migration.sql):
+//   - appointment_no_overlap: EXCLUDE constraint so no two appointment slots
+//     for the single shared technician overlap in time.
+//   - booking_one_confirmed_per_appointment: partial UNIQUE index so a slot
+//     holds at most one CONFIRMED booking. Cancelling frees the slot.
+// Together these guarantee no overlapping confirmed bookings, enforced by
+// PostgreSQL itself rather than a pre-check SELECT.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+/// Bookable service. Price and duration are owned by the server; the seed
+/// keeps these rows in sync with src/backend/domain/service-catalog.ts.
+model Service {
+  id              String    @id // stable slug, e.g. "phone-diagnosis"
+  name            String
+  summary         String
+  feeInPaise      Int       @map("fee_in_paise")
+  durationMinutes Int       @map("duration_minutes")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookings        Booking[]
+
+  @@map("service")
+}
+
+/// A 30-minute slot with the shared technician. Holds at most one confirmed
+/// booking for either service.
+model Appointment {
+  id        String    @id @default(uuid()) @db.Uuid
+  startsAt  DateTime  @unique @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime  @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  bookings  Booking[]
+
+  @@map("appointment")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  /// Short human-readable reference shown to the customer. Never grants access.
+  reference       String        @unique
+  appointmentId   String        @map("appointment_id") @db.Uuid
+  appointment     Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  serviceId       String        @map("service_id")
+  service         Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  status          BookingStatus @default(CONFIRMED)
+  customerName    String        @map("customer_name")
+  customerEmail   String        @map("customer_email")
+  /// Fee and duration snapshotted from Service at booking time (server-side).
+  feeInPaise      Int           @map("fee_in_paise")
+  durationMinutes Int           @map("duration_minutes")
+  /// SHA-256 of the private management token. The raw token is never stored.
+  tokenHash       String        @unique @map("token_hash")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+
+  @@index([appointmentId])
+  @@map("booking")
+}
