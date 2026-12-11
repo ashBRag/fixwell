@@ -9,7 +9,12 @@ which frees the time for someone else.
 - **How the race and retry rules were tested:** [VERIFICATION.md](VERIFICATION.md)
 - **Assignment brief:** [docs/Fullstack New Assignmnet.pdf](docs/Fullstack%20New%20Assignmnet.pdf)
 
-> [!IMPORTANT]
+```bash
+nvm use && cp .env.example .env && pnpm install
+pnpm db:up && pnpm db:generate && pnpm db:migrate && pnpm db:seed
+pnpm dev   # http://localhost:3000
+```
+
 > ## **Demo recording**
 >
 > **[▶ Watch the Fixwell demo](https://drive.google.com/file/d/1vhUdIxnNElcdd4ZbjYcJKCdstsg4_9hp/view?usp=sharing)**
@@ -20,11 +25,7 @@ which frees the time for someone else.
 > - **Booking persistence after reload**
 > - **Private booking link and cancellation**
 
-```bash
-nvm use && cp .env.example .env && pnpm install
-pnpm db:up && pnpm db:generate && pnpm db:migrate && pnpm db:seed
-pnpm dev   # http://localhost:3000
-```
+
 
 ## The journey
 
