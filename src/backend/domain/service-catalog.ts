@@ -3,7 +3,8 @@
  * quotes. Client-supplied prices or durations are never trusted; the seed
  * syncs these values into the `service` table.
  */
-export type ServiceId = "phone-diagnosis" | "laptop-diagnosis";
+export const SERVICE_IDS = ["phone-diagnosis", "laptop-diagnosis"] as const;
+export type ServiceId = (typeof SERVICE_IDS)[number];
 
 export interface ServiceDefinition {
   readonly id: ServiceId;

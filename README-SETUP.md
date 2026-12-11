@@ -23,12 +23,19 @@ pnpm only runs dependency build scripts listed in `pnpm.onlyBuiltDependencies` i
 pnpm typecheck && pnpm lint
 pnpm test                 # unit tests (no database)
 pnpm test:integration # applies migrations to TEST_DATABASE_URL, then runs against it
-pnpm exec playwright install   # once, for E2E
-pnpm test:e2e
+pnpm exec playwright install chromium   # once, for E2E
+pnpm test:e2e         # desktop Chrome + Pixel 7 viewport, against TEST_DATABASE_URL
 ```
 
 Integration tests refuse to run unless `TEST_DATABASE_URL` is set, differs from `DATABASE_URL`,
 and names a database containing `test`.
+
+E2E tests start their own `next dev` on port 3100 with `DATABASE_URL` set to `TEST_DATABASE_URL`, so
+they never touch your dev data or a server on :3000. Before each test they wipe bookings and slots
+from yesterday to a week ahead in the test database and reseed the six standard slots. They expect
+the test database to be migrated already: `pnpm test:integration` does that, or run
+`DATABASE_URL=$TEST_DATABASE_URL pnpm db:deploy`. Every E2E test also fails if the browser logs an
+unexpected console error.
 
 ## Seed behaviour
 
@@ -48,3 +55,70 @@ express them):
   `CONFIRMED` booking. Cancelling the booking frees the slot.
 - `CHECK` constraints for positive fees/durations, `ends_at > starts_at`, and status/`cancelled_at`
   consistency.
+- `booking_request_outcome_complete` (in `*_booking_idempotency`): an idempotency record's booking id
+  and sealed token are set together.
+
+## API
+
+All responses are JSON with `Cache-Control: no-store`. Errors always have the shape
+`{ "error": { "code": "SLOT_TAKEN", "message": "…", "fields"?: { "email": "…" } } }`; messages are
+safe to show customers and never contain stack traces, SQL, tokens or internal exception text.
+
+| Method & path                       | Success                                                                                                     | Expected failures                                                                                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/services`                 | 200 `{ services }`: fee in paise, `INR`, minutes                                                            | 500                                                                                                                                                                                                      |
+| `GET /api/appointments`             | 200 `{ timeZone, appointments: [{ id, startsAt, endsAt, available }] }`: future slots only, no booking data | 500                                                                                                                                                                                                      |
+| `POST /api/bookings`                | 201 `{ booking, managementToken }` (no customer PII)                                                        | 400 `VALIDATION_FAILED` / `INVALID_JSON` / `IDEMPOTENCY_KEY_INVALID`, 409 `SLOT_TAKEN`, 413, 422 `APPOINTMENT_NOT_BOOKABLE` / `APPOINTMENT_NOT_FOUND` / `SERVICE_UNAVAILABLE` / `IDEMPOTENCY_KEY_REUSED` |
+| `GET /api/bookings/[token]`         | 200 `{ booking }` including customer name/email                                                             | 404 `BOOKING_NOT_FOUND`                                                                                                                                                                                  |
+| `POST /api/bookings/[token]/cancel` | 200 `{ booking }` (status `CANCELLED`)                                                                      | 404 `BOOKING_NOT_FOUND`, 409 `BOOKING_NOT_CANCELLABLE`                                                                                                                                                   |
+
+`POST /api/bookings` body: `{ serviceId, appointmentId, name, email }`. Any other field (e.g. a price)
+is ignored; fee and duration always come from the server's catalog. Timestamps are UTC ISO strings;
+display them in `Asia/Kolkata`.
+
+### Retry semantics (`Idempotency-Key`)
+
+`POST /api/bookings` requires an `Idempotency-Key` header holding a UUID v4 that the client creates
+once per booking attempt (one set of details for one slot) and reuses for every retry of that attempt.
+
+- **Same key, same body, after success** → 201 with the original booking and the same private link,
+  plus `Idempotent-Replayed: true`. No new row is written.
+- **Same key, same body, while the first request is still running** (double-click) → the second request
+  waits on the key's primary key in PostgreSQL, then gets the replay above.
+- **Same key, different body** → 422 `IDEMPOTENCY_KEY_REUSED`. After a `SLOT_TAKEN` conflict the client
+  picks a new slot, so it must create a new key.
+- **Failures are not remembered.** The key claim, booking insert and stored outcome share one
+  transaction, so a failed attempt rolls back completely and retrying it simply runs again.
+
+The database never holds the raw key: records are found by an HKDF-derived hash. The private token is
+stored encrypted (AES-256-GCM) under another key derived from the idempotency key, so only a client that
+still holds the key can get the link back on a replay.
+
+### Private links
+
+A management token is 32 bytes from the CSPRNG (43 base64url characters). Only its SHA-256 hash is
+stored. Booking ids and `FW-XXXX-XXXX` references never grant access, and unknown, malformed and
+mismatched tokens all receive the same 404. Anyone holding the link can view and cancel that booking;
+there is no account system.
+
+### Concurrency
+
+The partial unique index `booking_one_confirmed_per_appointment` decides races: of concurrent inserts for
+one slot, exactly one commits and the others get a unique violation on that index, which the service
+maps to 409 `SLOT_TAKEN`. No check-then-insert is involved. Cancelling is a single conditional `UPDATE`
+(`status = CONFIRMED AND starts_at > now`), so concurrent cancels apply once.
+`tests/integration/booking-concurrency.test.ts` proves both rules against PostgreSQL over independent
+connections.
+
+## UI
+
+- `/`: choose a service and a time (step 1), then enter name and email (step 2). Services and open times
+  are rendered on the server, so they are visible on first paint, before any personal details are asked for.
+- `/bookings/[token]`: the private booking page. It doubles as the confirmation screen, so reloading or
+  reopening the link always shows the saved state. It sends `Referrer-Policy: no-referrer` and
+  `noindex`, so the token in its URL doesn't leak through the Referer header or search engines.
+- Every time is displayed in Asia/Kolkata, whatever the device's time zone.
+- The client creates a new `Idempotency-Key` whenever the request changes (service, time, name or email)
+  and reuses it when retrying the same request, so retrying after a dropped connection can't double-book.
+- If someone takes the slot first, the customer's details are kept and they're offered the nearest open
+  time as a one-tap "Book … instead".

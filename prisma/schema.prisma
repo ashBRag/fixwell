@@ -68,7 +68,27 @@ model Booking {
   tokenHash       String        @unique @map("token_hash")
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  request         BookingRequest?
 
   @@index([appointmentId])
   @@map("booking")
+}
+
+/// Idempotency record for POST /api/bookings. Claimed and completed in the
+/// same transaction as the booking insert, so a committed row always carries
+/// its outcome (CHECK constraint in the migration). Failed attempts roll back
+/// and leave no row. Nothing here is usable without the client's raw key:
+///   - keyHash:      HKDF-derived lookup hash of the Idempotency-Key header.
+///   - requestHash:  HMAC of the normalised request under a key-derived secret.
+///   - sealedToken:  the private management token, AES-256-GCM encrypted under
+///                   a key-derived secret, so a replay can return the same link.
+model BookingRequest {
+  keyHash     String   @id @map("key_hash")
+  requestHash String   @map("request_hash")
+  bookingId   String?  @unique @map("booking_id") @db.Uuid
+  booking     Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  sealedToken String?  @map("sealed_token")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("booking_request")
 }

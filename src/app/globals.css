@@ -1,6 +1,99 @@
 @import "tailwindcss";
 
-/* Design tokens and visual direction arrive in the UI phase. */
+/*
+ * Fixwell — "repair tag" direction.
+ * A quiet workbench (warm cream, white paper, forest green, deep ink)
+ * with one loud object: the yellow service tag that confirms a booking.
+ */
+@theme {
+  --color-bench: #f8f6f1;
+  --color-paper: #ffffff;
+  --color-ink: #1a2620;
+  --color-muted: #545e58;
+  --color-line: #dedbd2;
+  --color-line-strong: #97998f;
+  --color-mat: #1f5c3d;
+  --color-mat-deep: #164630;
+  --color-mat-wash: #e4efe3;
+  --color-tag: #f5cf57;
+  --color-tag-deep: #e2b93a;
+  --color-signal: #a4231b;
+  --color-signal-wash: #fbeceb;
+
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+
+  /* Type scale (~1.25 below body, ~1.333 above). */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.625rem;
+  --text-xl--line-height: 1.2;
+  --text-2xl: 2.25rem;
+  --text-2xl--line-height: 1.08;
+  --text-3xl: 3rem;
+  --text-3xl--line-height: 1;
+}
+
+@layer base {
+  html {
+    background: var(--color-bench);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Below lg the booking summary is a fixed bottom bar: keep focused or
+     scrolled-to elements clear of it. */
+  @media (width < 64rem) {
+    html {
+      scroll-padding-bottom: 7rem;
+    }
+  }
+
+  body {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  /* One focus style everywhere: thick ink ring with a paper gap, visible on
+     bench, paper, teal and yellow surfaces alike. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: var(--color-tag);
+    color: var(--color-ink);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one orchestrated moment: the tag is "handed over" on confirmation. */
+@keyframes tag-handover {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-1.2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+
+@utility animate-handover {
+  animation: tag-handover 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
