@@ -14,7 +14,6 @@ export function SiteHeader() {
         </svg>
         <span className="text-lg font-extrabold tracking-[-0.02em]">Fixwell</span>
       </Link>
-      <p className="text-muted text-sm">Phone &amp; laptop diagnosis</p>
     </header>
   );
 }

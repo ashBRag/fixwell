@@ -97,4 +97,6 @@ pnpm test:all
 - Keep Playwright traces/screenshots on failure.
 
 ## Assignment verification note
+The current note is [VERIFICATION.md](VERIFICATION.md).
+
 Record exact commands, pass/fail, and what each verifies. For concurrency, record competing request count, successful/conflict counts, and the database assertion. For retries, record replay details and proof no duplicate row exists. Clearly label manual checks; never claim unrun tests passed.

@@ -71,7 +71,7 @@ test("asks for missing details with messages tied to each field", async ({ page 
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toHaveAccessibleDescription(/Enter your name\./);
   await expect(page.getByLabel("Email address")).toHaveAccessibleDescription(
-    /Enter an email address like/,
+    /Please enter a valid email address\./,
   );
 });
 

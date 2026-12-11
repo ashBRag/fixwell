@@ -56,12 +56,13 @@ export function CancelConfirm({ token }: { token: string }) {
 
   return (
     <>
-      <div className="bg-signal-wash mt-5 flex items-center gap-3 rounded-xl p-4">
-        <TriangleAlert aria-hidden="true" className="text-signal size-7 shrink-0" />
-        <div>
-          <p className="font-bold">Once cancelled, you&apos;ll lose this slot.</p>
-          <p className="text-muted text-sm">You can make a new booking anytime.</p>
-        </div>
+      <div className="bg-signal-wash mt-5 rounded-xl p-4">
+        {/* The icon sits on the first line, beside the warning itself. */}
+        <p className="flex items-center gap-2 font-bold">
+          <TriangleAlert aria-hidden="true" className="text-signal size-5 shrink-0" />
+          Once cancelled, you&apos;ll lose this slot.
+        </p>
+        <p className="text-muted pl-7 text-sm">You can make a new booking anytime.</p>
       </div>
 
       {error ? (

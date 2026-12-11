@@ -1,5 +1,11 @@
 import { CircleAlert, Mail, User, type LucideIcon } from "lucide-react";
 import type { FormEvent, RefObject } from "react";
+import {
+  DETAIL_MESSAGES,
+  EMAIL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  nameHasDigit,
+} from "@/lib/customer-details";
 
 export type DetailsField = "name" | "email";
 export type DetailsErrors = Partial<Record<DetailsField, string>>;
@@ -145,11 +151,11 @@ export function validateDetails(name: string, email: string): DetailsErrors {
   const errors: DetailsErrors = {};
   const trimmedName = name.trim();
   const trimmedEmail = email.trim();
-  if (!trimmedName) errors.name = "Enter your name.";
-  else if (trimmedName.length > 100) errors.name = "Name must be 100 characters or fewer.";
-  if (!trimmedEmail) errors.email = "Enter your email address.";
-  else if (trimmedEmail.length > 254 || !EMAIL_PATTERN.test(trimmedEmail)) {
-    errors.email = "Enter an email address like name@example.com.";
-  }
+  if (!trimmedName) errors.name = DETAIL_MESSAGES.nameMissing;
+  else if (trimmedName.length > NAME_MAX_LENGTH) errors.name = DETAIL_MESSAGES.nameTooLong;
+  else if (nameHasDigit(trimmedName)) errors.name = DETAIL_MESSAGES.nameInvalid;
+  if (!trimmedEmail) errors.email = DETAIL_MESSAGES.emailMissing;
+  else if (trimmedEmail.length > EMAIL_MAX_LENGTH) errors.email = DETAIL_MESSAGES.emailTooLong;
+  else if (!EMAIL_PATTERN.test(trimmedEmail)) errors.email = DETAIL_MESSAGES.emailInvalid;
   return errors;
 }

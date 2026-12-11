@@ -1,7 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import type { AppointmentSlot, ServiceOffering } from "@/lib/api-types";
-import { ServiceIcon } from "@/components/ui/service-icon";
-import { formatDay, formatFee, formatShortDay, formatTime } from "@/lib/format";
+import { formatDay, formatFee, formatTime } from "@/lib/format";
 import { buttonClass } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DETAILS_FORM_ID } from "./details-form";
@@ -35,8 +34,6 @@ export function BookingSummary({
   onConfirm,
   onChooseTime,
 }: Props) {
-  const timeLabel = slot ? `${formatShortDay(slot.startsAt)}, ${formatTime(slot.startsAt)}` : null;
-
   return (
     <aside
       aria-label="Your booking"
@@ -53,16 +50,20 @@ export function BookingSummary({
             <span className="tabular text-2xl leading-tight font-extrabold">
               {service ? formatFee(service.feeInPaise) : "—"}
             </span>
-            {service ? (
-              <ServiceIcon serviceId={service.id} className="text-muted size-4 shrink-0" />
-            ) : null}
           </p>
-          <p className="text-muted tabular flex items-center gap-1 truncate text-xs">
-            {timeLabel ??
-              (service ? `Diagnostic fee · ${service.durationMinutes} min` : "Choose a device")}
-            {!timeLabel && service ? (
-              <Info aria-hidden="true" className="size-3.5 shrink-0" />
-            ) : null}
+          {/* Allowed to wrap: on phones the Continue button takes most of the bar. */}
+          <p className="text-muted tabular text-xs leading-snug">
+            {service ? (
+              <>
+                <>
+                  <Info aria-hidden="true" className="ml-1 inline size-3.5 align-[-0.2em]" />
+                  Diagnostic Fee Only
+                </>
+                {/* <>Time Taken (≈&nbsp;{service.durationMinutes}&nbsp;min)</> */}
+              </>
+            ) : (
+              "Choose a device"
+            )}
           </p>
         </div>
       ) : slot || submitting ? (
@@ -102,7 +103,9 @@ export function BookingSummary({
         Repairs are quoted after the diagnosis. Nothing is charged online.
       </p>
 
-      <div className={`lg:mt-5 ${step === "choose" ? "shrink-0" : "min-w-0 flex-1"}`}>
+      <div
+        className={`lg:mt-5 ${step === "choose" ? "border-line shrink-0 border-l-2 pl-4 lg:border-0 lg:pl-0" : "min-w-0 flex-1"}`}
+      >
         {/* Distinct keys: React must not reuse the Continue <button> as the
             submit button, or the Enter that pressed Continue also submits. */}
         {step === "choose" ? (
@@ -110,9 +113,12 @@ export function BookingSummary({
             key="continue"
             type="button"
             onClick={onContinue}
-            className={buttonClass("primary", "lg:w-full")}
+            className={buttonClass("primary", "px-3.5 text-[0.9375rem] lg:w-full lg:px-5")}
           >
-            Continue
+            {/* Narrow phones show "Continue"; the full name is always announced. */}
+            <span>
+              Continue<span className="max-[379px]:sr-only"> to your details</span>
+            </span>
             <ArrowRight aria-hidden="true" className="size-4" />
           </button>
         ) : !slot && !submitting ? (

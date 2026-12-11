@@ -1,5 +1,7 @@
 # Setup
 
+For the project overview, decisions and limitations, see [README.md](README.md).
+
 Requirements: Node.js 24 LTS (`nvm use` reads `.nvmrc`), pnpm 10 (pinned in `packageManager`; `corepack enable pnpm`), and Docker (for local PostgreSQL 17).
 If you already run PostgreSQL locally, skip Docker and create the `fixwell` and `fixwell_test` databases yourself.
 
@@ -14,10 +16,16 @@ pnpm db:seed          # repeatable: 2 services + 6 slots over the next 3 days (A
 pnpm dev              # http://localhost:3000
 ```
 
+To try the dev server on a phone, open `http://<this machine's LAN IP>:3000` and set
+`ALLOWED_DEV_ORIGINS="<that IP>"` in `.env`, then restart `pnpm dev`. Without it, Next.js blocks
+its dev scripts for that address: the page renders but taps do nothing.
+
 pnpm only runs dependency build scripts listed in `pnpm.onlyBuiltDependencies` in `package.json`
 (Prisma engines and esbuild are approved there).
 
 ## Tests
+
+Latest results, and how races and retries were tested: [VERIFICATION.md](VERIFICATION.md).
 
 ```bash
 pnpm typecheck && pnpm lint
@@ -112,13 +120,29 @@ connections.
 
 ## UI
 
-- `/`: choose a service and a time (step 1), then enter name and email (step 2). Services and open times
-  are rendered on the server, so they are visible on first paint, before any personal details are asked for.
-- `/bookings/[token]`: the private booking page. It doubles as the confirmation screen, so reloading or
-  reopening the link always shows the saved state. It sends `Referrer-Policy: no-referrer` and
-  `noindex`, so the token in its URL doesn't leak through the Referer header or search engines.
+- `/`: three steps on one page.
+  1. **Service & time:** services and open times are rendered on the server, so they're visible on
+     first paint, before any personal details are asked for.
+  2. **Your details** (`#your-details`): full name and email.
+  3. **Confirm** (`#confirm`): a review of everything. Only "Confirm booking" sends the request.
+
+  Browser Back moves between the steps and keeps everything entered.
+
+- `/bookings/[token]`: the private booking page. It doubles as the confirmation screen, so reloading
+  or reopening the link always shows the saved state. It shows the ticket, the private link with a
+  copy button, and the next steps.
+- `/bookings/[token]/cancel`: a confirm screen. Opening it changes nothing; only its "Cancel booking"
+  button sends the `POST`. A booking that is already cancelled or has started redirects back to the
+  booking page, so it can't be cancelled twice.
+- Both booking routes send `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and
+  `Cache-Control: no-store`, so the token in the URL doesn't leak through the Referer header, search
+  engines or caches.
 - Every time is displayed in Asia/Kolkata, whatever the device's time zone.
-- The client creates a new `Idempotency-Key` whenever the request changes (service, time, name or email)
-  and reuses it when retrying the same request, so retrying after a dropped connection can't double-book.
-- If someone takes the slot first, the customer's details are kept and they're offered the nearest open
-  time as a one-tap "Book … instead".
+- The client creates a new `Idempotency-Key` whenever the request changes (service, time, name or
+  email) and reuses it when retrying the same request, so retrying after a dropped connection can't
+  double-book.
+- If someone takes the slot first, the customer's details are kept and they're offered the nearest
+  open time as a one-tap "Book … instead".
+
+See [README.md](README.md) for decisions, architecture and limitations, and
+[VERIFICATION.md](VERIFICATION.md) for test evidence.

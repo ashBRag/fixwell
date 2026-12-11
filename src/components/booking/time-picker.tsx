@@ -1,4 +1,4 @@
-import { CalendarX, Check, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { CalendarX, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { AppointmentSlot } from "@/lib/api-types";
 import {
@@ -18,6 +18,8 @@ interface Props {
   readonly nowIso: string;
   readonly value: string | null;
   readonly onChange: (appointmentId: string) => void;
+  /** Another day was opened: the time chosen on the previous day no longer applies. */
+  readonly onClearTime: () => void;
   readonly onRefresh: () => void;
   readonly refreshing: boolean;
   readonly error?: string | undefined;
@@ -25,13 +27,14 @@ interface Props {
 
 /**
  * Day tabs, then that day's times. Every day's times stay in the DOM (others
- * `hidden`), so the chosen time survives switching days.
+ * `hidden`). Opening another day clears the chosen time.
  */
 export function TimePicker({
   slots,
   nowIso,
   value,
   onChange,
+  onClearTime,
   onRefresh,
   refreshing,
   error,
@@ -47,20 +50,21 @@ export function TimePicker({
     days[0]?.key;
   const activeIndex = days.findIndex((day) => day.key === activeKey);
 
+  function selectDay(key: string | undefined) {
+    if (!key || key === activeKey) return;
+    setChosenDay(key);
+    if (value) onClearTime();
+  }
+
   return (
     <fieldset
       aria-describedby={error ? "time-error time-note" : "time-note"}
       aria-busy={refreshing}
     >
       <legend className="mb-1 text-xl font-extrabold tracking-[-0.015em]">Pick a time</legend>
-      <p
-        id="time-note"
-        className="text-muted mb-3 flex max-w-[60ch] items-center gap-1.5 text-sm sm:mb-4"
-      >
-        <Clock aria-hidden="true" className="size-4 shrink-0" />
-        Times in IST.
-      </p>
-      {error ? <FieldError id="time-error">{error}</FieldError> : null}
+      {/* <p id="time-note" className="text-muted mb-3 max-w-[60ch] text-sm sm:mb-4">
+        Select a date and an available time for your ~30‑minute diagnosis (IST).
+      </p> */}
 
       {!anyOpen ? (
         <div className="border-line-strong bg-paper/60 rounded-xl border-2 border-dashed p-6">
@@ -88,9 +92,9 @@ export function TimePicker({
             <DayStep
               label="Previous day"
               disabled={activeIndex <= 0}
-              onClick={() => setChosenDay(days[activeIndex - 1]?.key ?? null)}
+              onClick={() => selectDay(days[activeIndex - 1]?.key)}
             >
-              <ChevronLeft className="size-5" />
+              <ChevronLeft className="size-4" />
             </DayStep>
             <div
               role="radiogroup"
@@ -103,16 +107,16 @@ export function TimePicker({
                   day={day}
                   nowIso={nowIso}
                   checked={day.key === activeKey}
-                  onSelect={() => setChosenDay(day.key)}
+                  onSelect={() => selectDay(day.key)}
                 />
               ))}
             </div>
             <DayStep
               label="Next day"
               disabled={activeIndex >= days.length - 1}
-              onClick={() => setChosenDay(days[activeIndex + 1]?.key ?? null)}
+              onClick={() => selectDay(days[activeIndex + 1]?.key)}
             >
-              <ChevronRight className="size-5" />
+              <ChevronRight className="size-4" />
             </DayStep>
           </div>
 
@@ -142,6 +146,7 @@ export function TimePicker({
           ))}
         </>
       )}
+      {error ? <FieldError id="time-error">{error}</FieldError> : null}
     </fieldset>
   );
 }
@@ -164,7 +169,7 @@ function DayStep({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="border-line bg-paper text-ink hover:border-line-strong flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-35"
+      className="bg-paper text-ink flex size-7 shrink-0 items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.15)] transition-shadow hover:shadow-[0_2px_6px_rgb(0_0_0/0.22)] disabled:opacity-35"
     >
       {children}
     </button>
@@ -183,13 +188,13 @@ function DayTab({
   onSelect: () => void;
 }) {
   const relative = formatRelativeDay(day.firstStartsAt, nowIso);
-  const name =
-    relative === "Today" || relative === "Tomorrow" ? relative : formatWeekday(day.firstStartsAt);
+  // Today/Tomorrow get their own line; later days read "Sun, 13 Dec".
+  const near = relative === "Today" || relative === "Tomorrow";
   const open = day.slots.filter((slot) => slot.available).length;
   const availability = open === 0 ? "Full" : `${open} ${open === 1 ? "slot" : "slots"}`;
 
   return (
-    <label className="border-line bg-paper hover:border-line-strong has-[:checked]:border-mat has-[:checked]:bg-mat has-[:checked]:text-paper has-[:focus-visible]:outline-ink flex cursor-pointer flex-col items-center rounded-xl border-2 px-1 py-2 text-center leading-tight transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3">
+    <label className="has-[:checked]:bg-mat has-[:checked]:text-paper has-[:focus-visible]:outline-ink flex cursor-pointer flex-col items-center justify-center rounded-xl bg-black/5 px-1 py-2 text-center leading-tight transition-colors hover:bg-black/10 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3">
       <input
         type="radio"
         name="day"
@@ -198,9 +203,17 @@ function DayTab({
         onChange={onSelect}
         className="sr-only"
       />
-      <span className="text-sm font-bold">{name}</span>
-      <span className="tabular text-sm">{formatDayMonth(day.firstStartsAt)}</span>
-      <span className={`mt-0.5 text-xs ${checked ? "" : "text-muted"}`}>{availability}</span>
+      {near ? (
+        <>
+          <span className="text-sm font-bold">{relative}</span>
+          <span className="tabular text-sm">{formatDayMonth(day.firstStartsAt)}</span>
+        </>
+      ) : (
+        <span className="tabular text-[0.8125rem] font-bold whitespace-nowrap">
+          {formatWeekday(day.firstStartsAt)}, {formatDayMonth(day.firstStartsAt)}
+        </span>
+      )}
+      <span className={`mt-0.5 text-sm ${checked ? "" : "text-muted"}`}>{availability}</span>
     </label>
   );
 }
@@ -219,13 +232,13 @@ function TimeOption({
     return (
       <label className="border-line text-muted flex min-h-12 cursor-not-allowed items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3">
         <input type="radio" name="appointment" value={slot.id} disabled className="sr-only" />
-        <span className="tabular font-bold line-through decoration-1">{time}</span>
+        <span className="tabular font-bold uppercase line-through decoration-1">{time}</span>
         <span className="text-xs">Booked</span>
       </label>
     );
   }
   return (
-    <label className="group border-line bg-paper hover:border-line-strong has-[:checked]:border-mat has-[:checked]:bg-mat-wash has-[:focus-visible]:outline-ink relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3">
+    <label className="group border-line bg-paper hover:border-line-strong has-[:checked]:border-mat has-[:checked]:bg-mat-wash has-[:focus-visible]:outline-ink relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 shadow-sm transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3">
       <input
         type="radio"
         name="appointment"
@@ -234,7 +247,7 @@ function TimeOption({
         onChange={() => onChange(slot.id)}
         className="sr-only"
       />
-      <span className="tabular font-bold">{time}</span>
+      <span className="tabular font-bold uppercase">{time}</span>
       <span
         aria-hidden="true"
         className="bg-mat text-paper absolute right-3 hidden size-5 items-center justify-center rounded-full group-has-[:checked]:flex"

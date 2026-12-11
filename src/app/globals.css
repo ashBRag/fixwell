@@ -17,6 +17,8 @@
   --color-mat-wash: #e4efe3;
   --color-tag: #f5cf57;
   --color-tag-deep: #e2b93a;
+  /* Paler tag yellow for the price tags on the device cards. */
+  --color-tag-soft: #fbe6a4;
   --color-signal: #a4231b;
   --color-signal-wash: #fbeceb;
 

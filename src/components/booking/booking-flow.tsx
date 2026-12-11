@@ -403,6 +403,7 @@ export function BookingFlow({ services, initialSlots, nowIso }: Props) {
                 nowIso={nowIso}
                 value={slot ? slot.id : null}
                 onChange={chooseTime}
+                onClearTime={() => setAppointmentId(null)}
                 onRefresh={() => void refreshSlots()}
                 refreshing={refreshing}
                 error={chooseErrors.time}

@@ -3,6 +3,7 @@
 import { Check, Copy, Link2 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { COPIED_RESET_MS } from "@/components/ui/copy-button";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * The private link and a one-tap copy. The link is the only key to this
@@ -35,14 +36,13 @@ export function PrivateLink({ token }: { token: string }) {
   const url = `${origin}${path}`;
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyText(url)) {
       setCopyState("copied");
-    } catch {
-      // Clipboard blocked (permissions, insecure context): select it instead.
-      inputRef.current?.select();
-      setCopyState("manual");
+      return;
     }
+    // Every copy route was blocked: select the link so it can be copied by hand.
+    inputRef.current?.select();
+    setCopyState("manual");
   }
 
   return (
@@ -91,7 +91,7 @@ export function PrivateLink({ token }: { token: string }) {
         {copyState === "copied"
           ? "Link copied."
           : copyState === "manual"
-            ? "Couldn't copy automatically. The link is selected: press Ctrl+C or ⌘C."
+            ? "Couldn't copy automatically. The link is selected, so copy it from there."
             : ""}
       </p>
     </section>

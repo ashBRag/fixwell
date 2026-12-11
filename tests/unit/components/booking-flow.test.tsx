@@ -27,7 +27,7 @@ function renderFlow(slots = SLOTS) {
 async function chooseAndContinue(user: ReturnType<typeof userEvent.setup>, time = "10:00 am") {
   await user.click(screen.getByRole("radio", { name: /Laptop diagnosis/ }));
   await user.click(screen.getByRole("radio", { name: time }));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.click(screen.getByRole("button", { name: /^Continue/ }));
   await screen.findByRole("heading", { name: "Your details" });
 }
 
@@ -38,7 +38,7 @@ async function fillDetails(user: ReturnType<typeof userEvent.setup>) {
 
 /** Details form → review step. */
 async function continueToReview(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.click(screen.getByRole("button", { name: /^Continue/ }));
   await screen.findByRole("heading", { name: "Confirm your booking" });
 }
 
@@ -75,19 +75,31 @@ describe("choosing a service and time", () => {
     expect(screen.queryByRole("group", { name: "Tomorrow" })).not.toBeInTheDocument();
   });
 
-  it("keeps the chosen time when looking at another day", async () => {
+  it("clears the chosen time when another day is opened", async () => {
     const user = renderFlow();
     await user.click(screen.getByRole("radio", { name: "10:00 am" }));
     await user.click(screen.getByRole("radio", { name: /Thu/ }));
+    await user.click(screen.getByRole("radio", { name: /Tomorrow/ }));
+    expect(screen.getByRole("radio", { name: "10:00 am" })).not.toBeChecked();
+
+    // Re-opening the same day keeps the choice.
+    await user.click(screen.getByRole("radio", { name: "10:00 am" }));
     await user.click(screen.getByRole("radio", { name: /Tomorrow/ }));
     expect(screen.getByRole("radio", { name: "10:00 am" })).toBeChecked();
   });
 
   it("explains what is missing and focuses it when continuing too early", async () => {
     const user = renderFlow();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByText("Choose a phone or laptop diagnosis.")).toBeInTheDocument();
-    expect(screen.getByText("Choose a time to continue.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Continue/ }));
+    const serviceError = screen.getByText("Choose a phone or laptop diagnosis.");
+    const timeError = screen.getByText("Choose a time to continue.");
+    // Each message sits below its options.
+    const lastService = screen.getByRole("radio", { name: "Laptop diagnosis ₹499" });
+    const lastTime = screen.getByRole("radio", { name: "3:30 pm" });
+    expect(lastService.compareDocumentPosition(serviceError)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(lastTime.compareDocumentPosition(timeError)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByRole("radio", { name: "Phone diagnosis ₹299" })).toHaveFocus();
   });
 
@@ -119,24 +131,42 @@ describe("moving between steps", () => {
     expect(screen.getByRole("radio", { name: "Laptop diagnosis ₹499" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "10:00 am" })).toBeChecked();
 
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: /^Continue/ }));
     expect(await screen.findByLabelText("Full name")).toHaveValue("Asha");
   });
 });
 
 describe("submitting details", () => {
+  it("rejects a name with digits before anything is sent", async () => {
+    const user = renderFlow();
+    await chooseAndContinue(user);
+    await user.type(screen.getByLabelText("Full name"), "Asha 2");
+    await user.type(screen.getByLabelText("Email address"), "asha@example.test");
+    await user.click(screen.getByRole("button", { name: /^Continue/ }));
+
+    const name = screen.getByLabelText("Full name");
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription("Please enter a valid name.");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Fixing it clears the message straight away.
+    await user.clear(name);
+    await user.type(name, "Asha");
+    expect(name).not.toHaveAttribute("aria-invalid");
+  });
+
   it("shows field errors linked to their inputs and focuses the first", async () => {
     const user = renderFlow();
     await chooseAndContinue(user);
     await user.type(screen.getByLabelText("Email address"), "not-an-email");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: /^Continue/ }));
 
     const name = screen.getByLabelText("Full name");
     expect(name).toHaveFocus();
     expect(name).toHaveAttribute("aria-invalid", "true");
     expect(name).toHaveAccessibleDescription(/Enter your name\./);
     expect(screen.getByLabelText("Email address")).toHaveAccessibleDescription(
-      /Enter an email address like name@example\.com\./,
+      /Please enter a valid email address\./,
     );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: "Confirm your booking" })).not.toBeInTheDocument();

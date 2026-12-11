@@ -51,9 +51,20 @@ describe("createBookingBodySchema", () => {
     expect(fieldErrors({ ...valid, name: "x".repeat(101) }).name).toBeDefined();
   });
 
+  it("rejects names containing digits, in any script", () => {
+    for (const name of ["Asha 2", "R2D2", "Priya ४"]) {
+      expect(fieldErrors({ ...valid, name }).name).toEqual(["Please enter a valid name."]);
+    }
+    for (const name of ["Asha Fictional", "Ravi O'Neil-Kumar", "प्रिया शर्मा"]) {
+      expect(fieldErrors({ ...valid, name }).name).toBeUndefined();
+    }
+  });
+
   it("rejects missing or invalid email addresses", () => {
     expect(fieldErrors({ ...valid, email: "" }).email).toEqual(["Enter your email address."]);
-    expect(fieldErrors({ ...valid, email: "not-an-email" }).email).toBeDefined();
+    expect(fieldErrors({ ...valid, email: "not-an-email" }).email).toEqual([
+      "Please enter a valid email address.",
+    ]);
   });
 
   it("reports every missing field for an empty or non-object body", () => {

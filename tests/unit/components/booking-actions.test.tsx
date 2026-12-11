@@ -117,11 +117,12 @@ describe("PrivateLink", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Link copied.");
   });
 
-  it("selects the link for manual copying when the clipboard is blocked", async () => {
+  it("selects the link for manual copying when every copy route is blocked", async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    document.execCommand = vi.fn(() => false);
     render(<PrivateLink token={TOKEN} />);
     await user.click(screen.getByRole("button", { name: "Copy link" }));
-    expect(screen.getByRole("status")).toHaveTextContent("press Ctrl+C");
+    expect(screen.getByRole("status")).toHaveTextContent("The link is selected");
   });
 });

@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { copyText } from "@/lib/clipboard";
 
 /** How long the tick shows before the button goes back to its copy icon. */
 export const COPIED_RESET_MS = 2000;
@@ -30,16 +31,9 @@ export function CopyButton({
   }, [copied]);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      onResult?.(true);
-    } catch {
-      // Clipboard blocked (permissions, insecure context): the caller can
-      // fall back, e.g. by selecting the text.
-      setCopied(false);
-      onResult?.(false);
-    }
+    const ok = await copyText(text);
+    setCopied(ok);
+    onResult?.(ok);
   }
 
   return (

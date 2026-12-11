@@ -76,19 +76,21 @@ export function BookingTicket({
         <span className="bg-bench absolute -top-3 -right-7 size-6 rounded-full" />
       </div>
 
-      <dl className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] px-5 pt-4 pb-5 sm:px-7">
-        <div className="border-ink/20 border-r-2 pr-3">
+      {/* The fee column takes only the width it needs, leaving the rest for the reference. */}
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] px-5 pt-4 pb-5 sm:px-7">
+        <div className="border-ink/20 border-r-2 pr-2">
           <dt className="text-sm opacity-80">Reference</dt>
           <dd className="mt-0.5">
+            {/* Never wraps: the reference shrinks with the screen instead. */}
             <span className="flex items-center gap-0.5">
-              <span className="font-mono text-base font-bold whitespace-nowrap sm:text-lg">
+              <span className="font-mono text-[clamp(0.6875rem,3.6vw,0.875rem)] font-bold whitespace-nowrap sm:text-lg">
                 {booking.reference}
               </span>
               {plain ? null : (
                 <CopyButton
                   text={booking.reference}
                   label="Copy reference"
-                  className="size-8 [&_svg]:size-4"
+                  className="size-7 [&_svg]:size-4"
                 />
               )}
             </span>
@@ -101,7 +103,7 @@ export function BookingTicket({
               {formatFee(booking.feeInPaise)}
             </span>
             {plain ? null : (
-              <span className="block text-xs opacity-80 sm:text-sm">
+              <span className="block max-w-[9rem] text-xs opacity-80 sm:max-w-[11rem] sm:text-sm">
                 {cancelled ? "Nothing to pay." : "Paid at the shop. Not a repair quote."}
               </span>
             )}
